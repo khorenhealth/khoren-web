@@ -2,9 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
-import { Menu } from "lucide-react";
+import { Menu as MenuIcon, LogOut, UserRound } from "lucide-react";
+import { Menu } from "@base-ui/react/menu";
 
 import {
   AngleSVG,
@@ -25,6 +26,8 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { useLogout } from "@/features/auth/use-logout";
+import { useAuthStore } from "@/stores/auth";
 
 const navItems: {
   label: string;
@@ -43,6 +46,91 @@ const navItems: {
 
 function itemIsActive(pathname: string, item: (typeof navItems)[number]) {
   return item.exact ? pathname === item.href : pathname.startsWith(item.href);
+}
+
+const menuItemClassName =
+  "flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium outline-none";
+
+function menuItemClass(active: boolean) {
+  return cn(
+    menuItemClassName,
+    active
+      ? "bg-healiu-blue text-white data-highlighted:bg-healiu-blue"
+      : "text-healiu-dark data-highlighted:bg-[#F4F7FB]",
+  );
+}
+
+function AccountMenu() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const user = useAuthStore((state) => state.user);
+  const logout = useLogout();
+
+  function handleLogout() {
+    logout.mutate(undefined, {
+      onSettled: () => {
+        router.push("/auth/sign-in");
+      },
+    });
+  }
+
+  return (
+    <Menu.Root>
+      <Menu.Trigger
+        aria-label="Account menu"
+        className="group flex h-10 items-center gap-4 rounded-md border border-[#E4E8EE] bg-white py-1 pr-1.5 pl-1 hover:bg-[#F7F9FC] data-popup-open:bg-[#F7F9FC]"
+      >
+        <span className="relative size-8 overflow-hidden rounded-lg bg-[#F4B4B4]">
+          <Image
+            src="/images/pngs/patient-avatar.jpg"
+            alt=""
+            fill
+            sizes="32px"
+            className="origin-center scale-[1.35] object-cover"
+          />
+        </span>
+        <span className="inline-flex transition-transform group-data-popup-open:rotate-180">
+          <AngleSVG />
+        </span>
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner className="z-50" side="bottom" align="end" sideOffset={8}>
+          <Menu.Popup className="w-64 origin-top-right rounded-xl border border-[#E4E8EE] bg-white p-1.5 shadow-[0_16px_40px_rgba(16,40,68,0.14)] outline-none transition duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
+            {user ? (
+              <div className="px-3 py-2">
+                <p className="truncate text-sm font-semibold text-healiu-dark-dark">
+                  {user.name || "Account"}
+                </p>
+                <p className="truncate text-xs text-healiu-dark">{user.email}</p>
+              </div>
+            ) : null}
+
+            <Menu.Item
+              className={menuItemClass(pathname.startsWith("/dashboard/profile"))}
+              render={<Link href="/dashboard/profile" />}
+            >
+              <UserRound className="size-4 shrink-0" />
+              Profile
+            </Menu.Item>
+
+            <Menu.Separator className="my-1 h-px bg-[#E7EEF6]" />
+
+            <Menu.Item
+              className={cn(
+                menuItemClassName,
+                "text-[#C24141] data-highlighted:bg-[#FDECEC]",
+              )}
+              disabled={logout.isPending}
+              onClick={handleLogout}
+            >
+              <LogOut className="size-4 shrink-0" />
+              {logout.isPending ? "Signing out..." : "Logout"}
+            </Menu.Item>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  );
 }
 
 export function SiteHeader() {
@@ -102,7 +190,7 @@ export function SiteHeader() {
               className="flex size-9 items-center justify-center rounded-full text-healiu-dark hover:bg-[#F4F7FB] lg:hidden"
               aria-label="Open menu"
             >
-              <Menu className="size-4" />
+              <MenuIcon className="size-4" />
             </SheetTrigger>
             <SheetContent
               side="right"
@@ -155,23 +243,7 @@ export function SiteHeader() {
               <NotificationsSVG />
             </span>
           </button>
-          <Link
-            href="/dashboard/profile"
-            aria-label="Profile"
-            aria-current={pathname.startsWith("/dashboard/profile") ? "page" : undefined}
-            className="flex h-10 items-center gap-4 rounded-md border border-[#E4E8EE] bg-white py-1 pr-1.5 pl-1 hover:bg-[#F7F9FC]"
-          >
-            <span className="relative size-8 overflow-hidden rounded-lg bg-[#F4B4B4]">
-              <Image
-                src="/images/pngs/patient-avatar.jpg"
-                alt=""
-                fill
-                sizes="32px"
-                className="origin-center scale-[1.35] object-cover"
-              />
-            </span>
-            <AngleSVG />
-          </Link>
+          <AccountMenu />
         </div>
       </div>
     </header>
