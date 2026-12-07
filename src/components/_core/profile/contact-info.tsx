@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Info } from "lucide-react";
 
+import { FieldError } from "@/components/_core/field-error";
 import {
   Select,
   SelectContent,
@@ -10,6 +11,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useSaveEmergencyContact } from "@/features/profile/use-contact-info";
+import { useProfile } from "@/features/profile/use-profile";
+import { isApiError, type FieldErrors } from "@/lib/api/client";
 
 import {
   ProfileFormActions,
@@ -53,8 +57,36 @@ function NigeriaFlag() {
   );
 }
 
+const relationshipApi = {
+  Spouse: "spouse",
+  Parent: "parent",
+  Sibling: "sibling",
+  Friend: "friend",
+  Carer: "carer",
+  Other: "other",
+} as const;
+
+const contactErrorFields = ["full_name", "relationship", "phone", "permission_to_contact"] as const;
+
 function isContactPhone(value: string) {
   return /^[1-9]\d{9}$/.test(value);
+}
+
+function relationshipLabel(value: string | null | undefined) {
+  if (!value) return null;
+  const normalized = value.trim().toLowerCase();
+  return relationships.find((label) => label.toLowerCase() === normalized) ?? null;
+}
+
+function localPhone(value: string | null | undefined) {
+  if (!value) return "";
+  return value.replace(/\D/g, "").replace(/^234/, "").replace(/^0/, "").slice(0, 10);
+}
+
+function displayPhone(value: string | null | undefined) {
+  const local = localPhone(value);
+  if (!isContactPhone(local)) return null;
+  return `+234 ${local.slice(0, 3)} ${local.slice(3, 6)} ${local.slice(6)}`;
 }
 
 export function ContactInfo({
@@ -66,12 +98,101 @@ export function ContactInfo({
   onContinue?: () => void;
   presentation?: ProfilePresentation;
 }) {
-  const [fullName, setFullName] = useState("Mr. Chidi Okonkwo");
+  const [fullName, setFullName] = useState("");
   const [relationship, setRelationship] = useState<(typeof relationships)[number]>("Spouse");
   const [phone, setPhone] = useState("");
   const [permission, setPermission] = useState(true);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const appliedProfile = useRef(false);
+  const profileQuery = useProfile();
+  const saveEmergencyContact = useSaveEmergencyContact();
+  const profile = profileQuery.data?.data;
+  const contact = profile?.emergency_contact;
+  const patientPhone = displayPhone(profile?.phone);
   const phoneIsValid = isContactPhone(phone);
   const canContinue = fullName.trim().length > 0 && phoneIsValid && permission;
+  const saving = saveEmergencyContact.isPending;
+
+  useEffect(() => {
+    if (appliedProfile.current || !contact) return;
+    const hasSaved = Boolean(
+      contact.full_name?.trim() || contact.relationship?.trim() || contact.phone?.trim(),
+    );
+    if (!hasSaved) return;
+    appliedProfile.current = true;
+    if (contact.full_name) setFullName(contact.full_name);
+    const savedRelationship = relationshipLabel(contact.relationship);
+    if (savedRelationship) setRelationship(savedRelationship);
+    const savedPhone = localPhone(contact.phone);
+    if (savedPhone) setPhone(savedPhone);
+    setPermission(contact.permission_to_contact);
+  }, [contact]);
+
+  function clearFieldError(field: string) {
+    setFieldErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError(null);
+    setFieldErrors({});
+
+    if (!canContinue) return;
+
+    const patientLocal = localPhone(profile?.phone);
+    if (patientLocal && phone === patientLocal) {
+      setFieldErrors({
+        phone: ["Enter your contact's own number, not your patient number."],
+      });
+      return;
+    }
+
+    const savedRelationship = relationshipLabel(contact?.relationship);
+    const unchanged =
+      (Boolean(contact?.full_name?.trim()) || Boolean(profile?.completed_steps.includes(5))) &&
+      fullName.trim() === (contact?.full_name ?? "").trim() &&
+      savedRelationship === relationship &&
+      phone === localPhone(contact?.phone) &&
+      permission === Boolean(contact?.permission_to_contact);
+
+    if (unchanged) {
+      onContinue?.();
+      return;
+    }
+
+    try {
+      await saveEmergencyContact.mutateAsync({
+        full_name: fullName.trim(),
+        relationship: relationshipApi[relationship],
+        phone: `+234${phone}`,
+        permission_to_contact: permission,
+      });
+      onContinue?.();
+    } catch (error) {
+      if (!isApiError(error)) {
+        setFormError("Could not save your emergency contact. Check your connection and try again.");
+        return;
+      }
+
+      const known: FieldErrors = {};
+      const other: string[] = [];
+      for (const [field, messages] of Object.entries(error.errors)) {
+        if (contactErrorFields.includes(field as (typeof contactErrorFields)[number])) {
+          known[field] = messages;
+        } else {
+          other.push(...messages);
+        }
+      }
+      setFieldErrors(known);
+      setFormError(Object.keys(known).length === 0 ? (other[0] ?? error.message) : (other[0] ?? null));
+    }
+  }
 
   return (
     <section className={profileSectionClassName(presentation)}>
@@ -107,14 +228,7 @@ export function ContactInfo({
         <span className="text-healiu-dark-dark">*</span> Required.
       </p>
 
-      <form
-        className="mt-6 space-y-5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!canContinue) return;
-          onContinue?.();
-        }}
-      >
+      <form className="mt-6 space-y-5" onSubmit={handleSubmit}>
         <div className="flex gap-3 rounded-xl bg-healiu-blue-light px-4 py-3">
           <Info className="mt-0.5 size-4 shrink-0 text-healiu-blue" strokeWidth={2.25} />
           <div>
@@ -122,8 +236,12 @@ export function ContactInfo({
               This is your contact&apos;s information
             </p>
             <p className="mt-0.5 text-sm leading-relaxed text-healiu-dark">
-              Your patient phone is{" "}
-              <span className="font-semibold text-healiu-dark-dark">+234 801 234 5678</span>.
+              {patientPhone ? (
+                <>
+                  Your patient phone is{" "}
+                  <span className="font-semibold text-healiu-dark-dark">{patientPhone}</span>.{" "}
+                </>
+              ) : null}
               Enter a separate number belonging to your emergency contact below; we have not
               copied your number.
             </p>
@@ -136,11 +254,16 @@ export function ContactInfo({
             id="contact-name"
             name="contactName"
             value={fullName}
-            onChange={(event) => setFullName(event.target.value)}
+            onChange={(event) => {
+              setFullName(event.target.value);
+              clearFieldError("full_name");
+            }}
             autoComplete="name"
             required
-            className={fieldClassName}
+            aria-invalid={Boolean(fieldErrors.full_name)}
+            className={cn(fieldClassName, fieldErrors.full_name && "border-red-500")}
           />
+          <FieldError message={fieldErrors.full_name?.[0]} />
         </div>
 
         <div>
@@ -149,14 +272,20 @@ export function ContactInfo({
             <Select
               value={relationship}
               onValueChange={(value) => {
-                if (!value) return;
-                setRelationship(value);
+                if (!relationships.includes(value as (typeof relationships)[number])) return;
+                setRelationship(value as (typeof relationships)[number]);
+                clearFieldError("relationship");
               }}
               required
             >
               <SelectTrigger
                 id="relationship"
-                className={cn(fieldClassName, "justify-between font-normal")}
+                aria-invalid={Boolean(fieldErrors.relationship)}
+                className={cn(
+                  fieldClassName,
+                  "justify-between font-normal",
+                  fieldErrors.relationship && "border-red-500",
+                )}
               >
                 <SelectValue />
               </SelectTrigger>
@@ -169,6 +298,7 @@ export function ContactInfo({
               </SelectContent>
             </Select>
           </div>
+          <FieldError message={fieldErrors.relationship?.[0]} />
           <p className="mt-1.5 text-xs leading-relaxed text-healiu-dark">
             Spouse, Parent, Sibling, Friend, Carer or Other
           </p>
@@ -177,7 +307,12 @@ export function ContactInfo({
         <div>
           <div className="relative">
             <FieldLabel htmlFor="contact-phone">Contact phone number *</FieldLabel>
-            <div className="flex h-12 items-center rounded-xl border border-[#E6E8EC] bg-white focus-within:border-healiu-blue">
+            <div
+              className={cn(
+                "flex h-12 items-center rounded-xl border bg-white focus-within:border-healiu-blue",
+                fieldErrors.phone ? "border-red-500" : "border-[#E6E8EC]",
+              )}
+            >
               <div className="flex h-full shrink-0 items-center gap-1.5 border-r border-[#E6E8EC] pr-2 pl-3">
                 <NigeriaFlag />
                 <Select defaultValue="+234">
@@ -199,14 +334,17 @@ export function ContactInfo({
                 autoComplete="tel-national"
                 placeholder="Enter contact phone number"
                 value={phone}
-                onChange={(event) =>
-                  setPhone(event.target.value.replace(/\D/g, "").slice(0, 10))
-                }
+                onChange={(event) => {
+                  setPhone(event.target.value.replace(/\D/g, "").slice(0, 10));
+                  clearFieldError("phone");
+                }}
                 pattern="[1-9][0-9]{9}"
                 required
+                aria-invalid={Boolean(fieldErrors.phone)}
                 className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-healiu-dark-dark outline-none placeholder:text-healiu-dark-lighter"
               />
             </div>
+            <FieldError message={fieldErrors.phone?.[0]} />
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-healiu-dark">
             Nigeria (+234) · Enter your contact&apos;s own 10-digit number after +234
@@ -222,7 +360,10 @@ export function ContactInfo({
             <input
               type="checkbox"
               checked={permission}
-              onChange={(event) => setPermission(event.target.checked)}
+              onChange={(event) => {
+                setPermission(event.target.checked);
+                clearFieldError("permission_to_contact");
+              }}
               required
               className="mt-0.5 size-4 shrink-0 rounded border-border accent-healiu-blue"
             />
@@ -231,6 +372,7 @@ export function ContactInfo({
               them in an emergency. *
             </span>
           </label>
+          <FieldError message={fieldErrors.permission_to_contact?.[0]} />
           {phoneIsValid ? null : (
             <p className="text-xs leading-relaxed text-healiu-dark">
               Enter a valid contact phone number to continue. You can save this incomplete
@@ -239,10 +381,17 @@ export function ContactInfo({
           )}
         </div>
 
+        {formError ? (
+          <p className="text-sm text-red-500" role="alert">
+            {formError}
+          </p>
+        ) : null}
+
         <ProfileFormActions
           presentation={presentation}
           onBack={onBack}
-          submitDisabled={!canContinue}
+          submitDisabled={saving || profileQuery.isLoading || !canContinue}
+          submitLabel={saving ? "Saving..." : undefined}
         />
       </form>
     </section>
