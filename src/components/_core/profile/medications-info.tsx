@@ -1,8 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { FileText, Info, Upload } from "lucide-react";
+
+import { FieldError } from "@/components/_core/field-error";
+import { useSaveMedications, type MedicationInput } from "@/features/profile/use-medications";
+import { useProfile } from "@/features/profile/use-profile";
+import { isApiError, type FieldErrors } from "@/lib/api/client";
 
 import {
   ProfileFormActions,
@@ -64,6 +69,38 @@ function fileSizeLabel(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function blankMedication(): Medication {
+  return { id: "medication", name: "", strength: "", frequency: "" };
+}
+
+function readMedications(value: unknown): MedicationInput[] {
+  if (!Array.isArray(value)) return [];
+
+  return value.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const record = item as Record<string, unknown>;
+    const name = typeof record.name === "string" ? record.name.trim() : "";
+    const strength = typeof record.strength === "string" ? record.strength.trim() : "";
+    const frequency = typeof record.frequency === "string" ? record.frequency.trim() : "";
+    if (!name && !strength && !frequency) return [];
+    return [{ name, strength: strength || null, frequency: frequency || null }];
+  });
+}
+
+function medicationPayload(medications: Medication[]): MedicationInput[] {
+  return medications.flatMap((medication) => {
+    const name = medication.name.trim();
+    const strength = medication.strength.trim();
+    const frequency = medication.frequency.trim();
+    if (!name && !strength && !frequency) return [];
+    return [{ name, strength: strength || null, frequency: frequency || null }];
+  });
+}
+
+function sameMedications(left: MedicationInput[], right: MedicationInput[]) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
 export function MedicationsInfo({
   onBack,
   onContinue,
@@ -76,39 +113,32 @@ export function MedicationsInfo({
   const fileInputId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recordsRef = useRef<SupportingRecord[]>([]);
-  const [medications, setMedications] = useState<Medication[]>([
-    {
-      id: "amoxicillin",
-      name: "Amoxicillin",
-      strength: "500 mg",
-      frequency: "Twice daily",
-    },
-  ]);
-  const [records, setRecords] = useState<SupportingRecord[]>([
-    {
-      id: "discharge",
-      name: "Hospital Discharge Summary",
-      kind: "PDF",
-      sizeLabel: "842 KB",
-      url: null,
-    },
-    {
-      id: "blood-work",
-      name: "Pre-op Blood Work Results",
-      kind: "PDF",
-      sizeLabel: "247 KB",
-      url: null,
-    },
-    {
-      id: "procedure-notes",
-      name: "Surgical Procedure Notes",
-      kind: "PDF",
-      sizeLabel: "563 KB",
-      url: null,
-    },
-  ]);
+  const [medications, setMedications] = useState<Medication[]>([blankMedication()]);
+  const [itemErrors, setItemErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const appliedProfile = useRef(false);
+  const profileQuery = useProfile();
+  const saveMedications = useSaveMedications();
+  const profile = profileQuery.data?.data;
+  const saving = saveMedications.isPending;
+  const [records, setRecords] = useState<SupportingRecord[]>([]);
   const [dragging, setDragging] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (appliedProfile.current || !profile) return;
+    appliedProfile.current = true;
+    const saved = readMedications(profile.medications);
+    if (saved.length === 0) return;
+    setMedications(
+      saved.map((medication, index) => ({
+        id: `saved-${index}`,
+        name: medication.name,
+        strength: medication.strength ?? "",
+        frequency: medication.frequency ?? "",
+      })),
+    );
+  }, [profile]);
 
   useEffect(() => {
     recordsRef.current = records;
@@ -122,12 +152,23 @@ export function MedicationsInfo({
     };
   }, []);
 
-  function updateMedication(id: string, patch: Partial<Medication>) {
+  function clearItemError(id: string, field: string) {
+    const key = `${id}.${field}`;
+    setItemErrors((current) => {
+      if (!current[key]) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  }
+
+  function updateMedication(id: string, field: "name" | "strength" | "frequency", value: string) {
     setMedications((current) =>
       current.map((medication) =>
-        medication.id === id ? { ...medication, ...patch } : medication,
+        medication.id === id ? { ...medication, [field]: value } : medication,
       ),
     );
+    clearItemError(id, field);
   }
 
   function addMedication() {
@@ -184,6 +225,73 @@ export function MedicationsInfo({
     window.open(record.url, "_blank", "noopener,noreferrer");
   }
 
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError(null);
+    setItemErrors({});
+
+    const nextErrors: Record<string, string> = {};
+    medications.forEach((medication) => {
+      const name = medication.name.trim();
+      const hasDetails = Boolean(medication.strength.trim() || medication.frequency.trim());
+      if (!name && hasDetails) {
+        nextErrors[`${medication.id}.name`] = "Add the medication name.";
+      }
+    });
+    if (Object.keys(nextErrors).length > 0) {
+      setItemErrors(nextErrors);
+      return;
+    }
+
+    const payload = medicationPayload(medications);
+    if (payload.length > 30) {
+      setFormError("You can save up to 30 medications.");
+      return;
+    }
+    if (payload.some((medication) => !medication.name)) {
+      setFormError("Add a name for each medication.");
+      return;
+    }
+
+    const saved = readMedications(profile?.medications);
+    const unchanged =
+      (saved.length > 0 || Boolean(profile?.completed_steps.includes(4))) &&
+      sameMedications(payload, saved);
+
+    if (unchanged) {
+      onContinue?.();
+      return;
+    }
+
+    try {
+      await saveMedications.mutateAsync({ medications: payload });
+      onContinue?.();
+    } catch (error) {
+      if (!isApiError(error)) {
+        setFormError("Could not save your medications. Check your connection and try again.");
+        return;
+      }
+
+      const included = medications.filter(
+        (medication) =>
+          medication.name.trim() || medication.strength.trim() || medication.frequency.trim(),
+      );
+      const known: Record<string, string> = {};
+      const other: string[] = [];
+      for (const [field, messages] of Object.entries(error.errors as FieldErrors)) {
+        const match = field.match(/^medications\.(\d+)\.(name|strength|frequency)$/);
+        const item = match ? included[Number(match[1])] : undefined;
+        if (item && match) {
+          known[`${item.id}.${match[2]}`] = messages[0] ?? "";
+        } else {
+          other.push(...messages);
+        }
+      }
+      setItemErrors(known);
+      setFormError(Object.keys(known).length === 0 ? (other[0] ?? error.message) : (other[0] ?? null));
+    }
+  }
+
   return (
     <section className={profileSectionClassName(presentation)}>
       {presentation === "setup" ? (
@@ -218,13 +326,7 @@ export function MedicationsInfo({
         optional.
       </p>
 
-      <form
-        className="mt-6 space-y-5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onContinue?.();
-        }}
-      >
+      <form className="mt-6 space-y-5" onSubmit={handleSubmit}>
         <div className="flex gap-3 rounded-xl bg-[#FBF6EA] px-4 py-3">
           <Info className="mt-0.5 size-4 shrink-0 text-[#A16207]" strokeWidth={2.25} />
           <div>
@@ -261,12 +363,11 @@ export function MedicationsInfo({
                   id={`${medication.id}-name`}
                   name={`${medication.id}-name`}
                   value={medication.name}
-                  onChange={(event) =>
-                    updateMedication(medication.id, { name: event.target.value })
-                  }
-                  required
-                  className={fieldClassName}
+                  onChange={(event) => updateMedication(medication.id, "name", event.target.value)}
+                  aria-invalid={Boolean(itemErrors[`${medication.id}.name`])}
+                  className={cn(fieldClassName, itemErrors[`${medication.id}.name`] && "border-red-500")}
                 />
+                <FieldError message={itemErrors[`${medication.id}.name`]} />
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -279,11 +380,15 @@ export function MedicationsInfo({
                     name={`${medication.id}-strength`}
                     value={medication.strength}
                     onChange={(event) =>
-                      updateMedication(medication.id, { strength: event.target.value })
+                      updateMedication(medication.id, "strength", event.target.value)
                     }
-                    required
-                    className={fieldClassName}
+                    aria-invalid={Boolean(itemErrors[`${medication.id}.strength`])}
+                    className={cn(
+                      fieldClassName,
+                      itemErrors[`${medication.id}.strength`] && "border-red-500",
+                    )}
                   />
+                  <FieldError message={itemErrors[`${medication.id}.strength`]} />
                 </div>
                 <div className="relative">
                   <FieldLabel htmlFor={`${medication.id}-frequency`}>
@@ -294,11 +399,15 @@ export function MedicationsInfo({
                     name={`${medication.id}-frequency`}
                     value={medication.frequency}
                     onChange={(event) =>
-                      updateMedication(medication.id, { frequency: event.target.value })
+                      updateMedication(medication.id, "frequency", event.target.value)
                     }
-                    required
-                    className={fieldClassName}
+                    aria-invalid={Boolean(itemErrors[`${medication.id}.frequency`])}
+                    className={cn(
+                      fieldClassName,
+                      itemErrors[`${medication.id}.frequency`] && "border-red-500",
+                    )}
                   />
+                  <FieldError message={itemErrors[`${medication.id}.frequency`]} />
                 </div>
               </div>
               <p className="text-xs leading-relaxed text-healiu-dark">
@@ -310,7 +419,8 @@ export function MedicationsInfo({
           <button
             type="button"
             onClick={addMedication}
-            className="text-sm font-medium text-healiu-blue hover:underline"
+            disabled={medications.length >= 30}
+            className="text-sm font-medium text-healiu-blue hover:underline disabled:text-healiu-dark"
           >
             + Add another medication
           </button>
@@ -410,9 +520,17 @@ export function MedicationsInfo({
           ) : null}
         </div>
 
+        {formError ? (
+          <p className="text-sm text-red-500" role="alert">
+            {formError}
+          </p>
+        ) : null}
+
         <ProfileFormActions
           presentation={presentation}
           onBack={onBack}
+          submitDisabled={saving || profileQuery.isLoading}
+          submitLabel={saving ? "Saving..." : undefined}
           extra={
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
