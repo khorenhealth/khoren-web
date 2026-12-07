@@ -1,6 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+
+import { useSaveNotifications, type SaveNotificationsInput } from "@/features/profile/use-notification";
+import { useProfile, type ProfileNotifications } from "@/features/profile/use-profile";
+import { isApiError } from "@/lib/api/client";
+
 import {
   ProfileFormActions,
   profileSectionClassName,
@@ -43,6 +48,27 @@ const channels = [
 ] as const;
 
 type ChannelKey = (typeof channels)[number]["key"];
+
+function displayPhone(value: string | null | undefined) {
+  if (!value) return null;
+  const local = value.replace(/\D/g, "").replace(/^234/, "").replace(/^0/, "");
+  if (!/^[1-9]\d{9}$/.test(local)) return value;
+  return `+234 ${local.slice(0, 3)} ${local.slice(3, 6)} ${local.slice(6)}`;
+}
+
+function sameNotifications(input: SaveNotificationsInput, saved: ProfileNotifications | undefined) {
+  if (!saved) return false;
+  return (
+    input.visit_reminders === saved.visit_reminders &&
+    input.medication_reminders === saved.medication_reminders &&
+    input.visit_reports_ready === saved.visit_reports_ready &&
+    input.clinical_alerts === saved.clinical_alerts &&
+    input.channels.email === saved.channels.email &&
+    input.channels.sms === saved.channels.sms &&
+    input.channels.in_app === saved.channels.in_app &&
+    input.promotions === saved.promotions
+  );
+}
 
 function PreferenceSwitch({
   checked,
@@ -103,9 +129,83 @@ export function Notification({
     inApp: true,
   });
   const [promotions, setPromotions] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const appliedProfile = useRef(false);
+  const profileQuery = useProfile();
+  const saveNotifications = useSaveNotifications();
+  const profile = profileQuery.data?.data;
+  const saving = saveNotifications.isPending;
+  const contactEmail = profile?.email;
+  const contactPhone = displayPhone(profile?.phone);
+  const channelDetails = [
+    contactEmail ? `Email: ${contactEmail}` : null,
+    contactPhone ? `SMS: ${contactPhone}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  useEffect(() => {
+    const saved = profile?.notifications;
+    if (appliedProfile.current || !saved) return;
+    appliedProfile.current = true;
+    setPreferences({
+      visitReminders: saved.visit_reminders,
+      medicationReminders: saved.medication_reminders,
+      visitReports: saved.visit_reports_ready,
+      clinicalAlerts: saved.clinical_alerts,
+    });
+    setSelectedChannels({
+      email: saved.channels.email,
+      sms: saved.channels.sms,
+      inApp: saved.channels.in_app,
+    });
+    setPromotions(saved.promotions);
+  }, [profile]);
 
   function toggleChannel(key: ChannelKey) {
     setSelectedChannels((current) => ({ ...current, [key]: !current[key] }));
+  }
+
+  function notificationInput(): SaveNotificationsInput {
+    return {
+      visit_reminders: preferences.visitReminders,
+      medication_reminders: preferences.medicationReminders,
+      visit_reports_ready: preferences.visitReports,
+      clinical_alerts: preferences.clinicalAlerts,
+      channels: {
+        email: selectedChannels.email,
+        sms: selectedChannels.sms,
+        in_app: selectedChannels.inApp,
+      },
+      promotions,
+    };
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError(null);
+
+    const input = notificationInput();
+    if (
+      profile?.completed_steps.includes(6) &&
+      sameNotifications(input, profile.notifications)
+    ) {
+      onContinue?.();
+      return;
+    }
+
+    try {
+      await saveNotifications.mutateAsync(input);
+      onContinue?.();
+    } catch (error) {
+      const fieldMessage = isApiError(error) ? Object.values(error.errors).flat()[0] : undefined;
+      setFormError(
+        fieldMessage ??
+          (isApiError(error)
+            ? error.message
+            : "Could not save your notification preferences. Check your connection and try again."),
+      );
+    }
   }
 
   return (
@@ -142,13 +242,7 @@ export function Notification({
         visits or medication schedules.
       </p>
 
-      <form
-        className="mt-6 space-y-5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onContinue?.();
-        }}
-      >
+      <form className="mt-6 space-y-5" onSubmit={handleSubmit}>
         <div className="space-y-3">
           {updates.map((update) => (
             <div
@@ -193,9 +287,9 @@ export function Notification({
             ))}
           </div>
           <p className="mt-2 text-xs leading-relaxed text-healiu-dark">
-            Email: adaeze.okonkwo@email.com · SMS: +234 801 234 5678. In-app updates
-            appear in your dashboard. Essential account and service messages may still be
-            sent.
+            {channelDetails ? `${channelDetails}. ` : null}
+            In-app updates appear in your dashboard. Essential account and service messages
+            may still be sent.
           </p>
         </fieldset>
 
@@ -216,7 +310,18 @@ export function Notification({
           />
         </div>
 
-        <ProfileFormActions presentation={presentation} onBack={onBack} />
+        {formError ? (
+          <p className="text-sm text-red-500" role="alert">
+            {formError}
+          </p>
+        ) : null}
+
+        <ProfileFormActions
+          presentation={presentation}
+          onBack={onBack}
+          submitDisabled={saving || profileQuery.isLoading}
+          submitLabel={saving ? "Saving..." : undefined}
+        />
       </form>
     </section>
   );
