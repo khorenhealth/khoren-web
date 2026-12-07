@@ -1,7 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Info } from "lucide-react";
+import { Info } from "lucide-react";
+
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 import {
   ProfileFormActions,
@@ -189,40 +197,53 @@ export function Location({
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="relative">
             <FieldLabel htmlFor="state">State *</FieldLabel>
-            <select
-              id="state"
-              name="state"
+            <Select
               value={stateName}
-              onChange={(event) => handleStateChange(event.target.value)}
-              autoComplete="address-level1"
+              onValueChange={(value) => {
+                if (!value) return;
+                handleStateChange(value);
+              }}
               required
-              className={cn(fieldClassName, "appearance-none pr-10")}
             >
-              {states.map((state) => (
-                <option key={state} value={state}>
-                  {state}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-healiu-dark" />
+              <SelectTrigger
+                id="state"
+                className={cn(fieldClassName, "justify-between font-normal")}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent align="start" alignItemWithTrigger={false}>
+                {states.map((state) => (
+                  <SelectItem key={state} value={state}>
+                    {state}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="relative">
             <FieldLabel htmlFor="local-government">Local government area *</FieldLabel>
-            <select
-              id="local-government"
-              name="localGovernment"
+            <Select
               value={localGovernment}
-              onChange={(event) => setLocalGovernment(event.target.value)}
+              onValueChange={(value) => {
+                if (!value) return;
+                setLocalGovernment(value);
+              }}
               required
-              className={cn(fieldClassName, "appearance-none pr-10")}
             >
-              {areas.map((area) => (
-                <option key={area} value={area}>
-                  {area}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-healiu-dark" />
+              <SelectTrigger
+                id="local-government"
+                className={cn(fieldClassName, "justify-between font-normal")}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent align="start" alignItemWithTrigger={false}>
+                {areas.map((area) => (
+                  <SelectItem key={area} value={area}>
+                    {area}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
 

@@ -2,7 +2,15 @@
 
 import { useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { AlertCircle, ChevronDown } from "lucide-react";
+import { AlertCircle } from "lucide-react";
+
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const adjustmentTypes = [
   "Medication change",
@@ -56,26 +64,25 @@ export function RequestAdjustmentDialog({
               Adjustment Type
             </label>
             <div className="relative mt-2">
-              <select
-                id="adjustment-type"
+              <Select
+                value={type || null}
+                onValueChange={(value) => value && setType(value)}
                 required
-                value={type}
-                onChange={(event) => setType(event.target.value)}
-                className="h-11 w-full appearance-none rounded-lg border border-[#E4EAF1] bg-white px-3 pr-9 text-sm text-healiu-dark-dark outline-none focus:border-healiu-blue"
               >
-                <option value="" disabled>
-                  Select
-                </option>
-                {adjustmentTypes.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-[#8B97A6]"
-                strokeWidth={2}
-              />
+                <SelectTrigger
+                  id="adjustment-type"
+                  className="h-11 w-full justify-between rounded-lg border-[#E4EAF1] bg-white px-3 text-sm font-normal text-healiu-dark-dark focus-visible:border-healiu-blue"
+                >
+                  <SelectValue placeholder="Select" />
+                </SelectTrigger>
+                <SelectContent align="start" alignItemWithTrigger={false}>
+                  {adjustmentTypes.map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {item}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <label className="mt-4 block text-sm font-medium text-healiu-dark-dark" htmlFor="adjustment-reason">

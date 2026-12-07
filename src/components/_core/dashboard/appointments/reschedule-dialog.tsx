@@ -4,6 +4,14 @@ import { useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { ChevronDown } from "lucide-react";
 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
 const times = [
   "8:00 AM",
   "9:00 AM",
@@ -127,23 +135,25 @@ export function RescheduleDialog({
               New Time
             </label>
             <div className="relative mt-2">
-              <select
-                id="reschedule-time"
-                required
+              <Select
                 value={time}
-                onChange={(event) => setTime(event.target.value)}
-                className="h-11 w-full appearance-none rounded-lg border border-[#E4EAF1] bg-white px-3 pr-9 text-sm text-healiu-dark-dark outline-none focus:border-healiu-blue"
+                onValueChange={(value) => value && setTime(value)}
+                required
               >
-                {times.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-[#8B97A6]"
-                strokeWidth={2}
-              />
+                <SelectTrigger
+                  id="reschedule-time"
+                  className="h-11 w-full justify-between rounded-lg border-[#E4EAF1] bg-white px-3 text-sm font-normal text-healiu-dark-dark focus-visible:border-healiu-blue"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="start" alignItemWithTrigger={false}>
+                  {times.map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {item}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <label className="mt-4 block text-sm font-medium text-healiu-dark-dark" htmlFor="reschedule-reason">

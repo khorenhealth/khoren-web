@@ -1,7 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Info } from "lucide-react";
+import { Info } from "lucide-react";
+
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 import {
   ProfileFormActions,
@@ -138,23 +146,28 @@ export function ContactInfo({
         <div>
           <div className="relative">
             <FieldLabel htmlFor="relationship">Relationship to you *</FieldLabel>
-            <select
-              id="relationship"
-              name="relationship"
+            <Select
               value={relationship}
-              onChange={(event) =>
-                setRelationship(event.target.value as (typeof relationships)[number])
-              }
+              onValueChange={(value) => {
+                if (!value) return;
+                setRelationship(value);
+              }}
               required
-              className={cn(fieldClassName, "appearance-none pr-10")}
             >
-              {relationships.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-healiu-dark" />
+              <SelectTrigger
+                id="relationship"
+                className={cn(fieldClassName, "justify-between font-normal")}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent align="start" alignItemWithTrigger={false}>
+                {relationships.map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {option}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-healiu-dark">
             Spouse, Parent, Sibling, Friend, Carer or Other
@@ -165,16 +178,19 @@ export function ContactInfo({
           <div className="relative">
             <FieldLabel htmlFor="contact-phone">Contact phone number *</FieldLabel>
             <div className="flex h-12 items-center rounded-xl border border-[#E6E8EC] bg-white focus-within:border-healiu-blue">
-              <div className="relative flex h-full shrink-0 items-center gap-1.5 border-r border-[#E6E8EC] pr-2 pl-3">
+              <div className="flex h-full shrink-0 items-center gap-1.5 border-r border-[#E6E8EC] pr-2 pl-3">
                 <NigeriaFlag />
-                <select
-                  aria-label="Country code"
-                  defaultValue="+234"
-                  className="appearance-none bg-transparent pr-4 text-sm text-healiu-dark-dark outline-none"
-                >
-                  <option value="+234">+234</option>
-                </select>
-                <ChevronDown className="pointer-events-none absolute top-1/2 right-1.5 size-3.5 -translate-y-1/2 text-healiu-dark" />
+                <Select defaultValue="+234">
+                  <SelectTrigger
+                    aria-label="Country code"
+                    className="h-8 w-auto gap-1 border-0 bg-transparent px-0 text-sm font-normal text-healiu-dark-dark shadow-none focus-visible:ring-0"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent align="start" alignItemWithTrigger={false}>
+                    <SelectItem value="+234">+234</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <input
                 id="contact-phone"

@@ -4,6 +4,13 @@ import { useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { ChevronDown } from "lucide-react";
 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 const services = ["Wound Care", "IV Therapy", "Post-Surgery", "Physiotherapy", "Home Nursing", "Vitals Check"];
@@ -114,30 +121,29 @@ export function BookVisitDialog({
           <form className="mt-6 space-y-5" onSubmit={submit}>
             <div className="relative">
               <FieldLabel htmlFor="visit-service">Service Type</FieldLabel>
-              <select
-                id="visit-service"
-                value={service}
-                onChange={(event) => {
-                  setService(event.target.value);
+              <Select
+                value={service || null}
+                onValueChange={(value) => {
+                  if (!value) return;
+                  setService(value);
                   setInvalid((current) => ({ ...current, service: false }));
                 }}
-                aria-invalid={invalid.service}
-                className={cn(
-                  fieldClassName,
-                  "appearance-none pr-10",
-                  service ? "text-healiu-dark-dark" : "text-healiu-dark-lighter",
-                )}
               >
-                <option value="" disabled>
-                  Select
-                </option>
-                {services.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-healiu-dark" />
+                <SelectTrigger
+                  id="visit-service"
+                  aria-invalid={invalid.service}
+                  className={cn(fieldClassName, "justify-between font-normal")}
+                >
+                  <SelectValue placeholder="Select" />
+                </SelectTrigger>
+                <SelectContent align="start" alignItemWithTrigger={false}>
+                  {services.map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {item}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="relative">
@@ -177,19 +183,21 @@ export function BookVisitDialog({
 
             <div className="relative">
               <FieldLabel htmlFor="visit-time">Time</FieldLabel>
-              <select
-                id="visit-time"
-                value={time}
-                onChange={(event) => setTime(event.target.value)}
-                className={cn(fieldClassName, "appearance-none pr-10")}
-              >
-                {times.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-healiu-dark" />
+              <Select value={time} onValueChange={(value) => value && setTime(value)}>
+                <SelectTrigger
+                  id="visit-time"
+                  className={cn(fieldClassName, "justify-between font-normal")}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="start" alignItemWithTrigger={false}>
+                  {times.map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {item}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="relative">

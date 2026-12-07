@@ -1,7 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Info } from "lucide-react";
+import { Info } from "lucide-react";
+
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 import { ctaPrimaryStyle } from "@/components/_core/landing-pages/shared/cta-button-styles";
 import {
@@ -130,28 +138,28 @@ export function HealthInfo({
         <div>
           <div className="relative">
             <FieldLabel htmlFor="blood-group">Blood group *</FieldLabel>
-            <select
-              id="blood-group"
-              name="bloodGroup"
-              value={bloodGroup}
-              onChange={(event) => setBloodGroup(event.target.value)}
+            <Select
+              value={bloodGroup || null}
+              onValueChange={(value) => {
+                if (!value) return;
+                setBloodGroup(value);
+              }}
               required
-              className={cn(
-                fieldClassName,
-                "appearance-none pr-10",
-                bloodGroup ? "text-healiu-dark-dark" : "text-healiu-dark-lighter",
-              )}
             >
-              <option value="" disabled>
-                Select
-              </option>
-              {bloodGroups.map((group) => (
-                <option key={group} value={group}>
-                  {group}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-healiu-dark" />
+              <SelectTrigger
+                id="blood-group"
+                className={cn(fieldClassName, "justify-between font-normal")}
+              >
+                <SelectValue placeholder="Select" />
+              </SelectTrigger>
+              <SelectContent align="start" alignItemWithTrigger={false}>
+                {bloodGroups.map((group) => (
+                  <SelectItem key={group} value={group}>
+                    {group}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-healiu-dark">
             Options: A+, A-, B+, B-, AB+, AB-, O+, O- or Unknown.
