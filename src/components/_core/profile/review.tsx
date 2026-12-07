@@ -10,6 +10,9 @@ import {
   ctaPrimaryClassName,
   ctaPrimaryStyle,
 } from "@/components/_core/landing-pages/shared/cta-button-styles";
+import { useCompleteProfile } from "@/features/profile/use-completion";
+import { useProfile } from "@/features/profile/use-profile";
+import { isApiError } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 
 const totalSteps = 8;
@@ -98,9 +101,42 @@ export function Review({
   onEdit: (target: ReviewTarget) => void;
 }) {
   const [confirmed, setConfirmed] = useState(true);
+  const [formError, setFormError] = useState<string | null>(null);
   const router = useRouter();
+  const profileQuery = useProfile();
+  const completeProfile = useCompleteProfile();
+  const profile = profileQuery.data?.data;
   const phoneMissing = sections.some((section) => section.invalid);
-  const canComplete = confirmed && !phoneMissing;
+  const saving = completeProfile.isPending;
+  const canComplete = confirmed && !phoneMissing && !saving && !profileQuery.isLoading;
+  const alreadyComplete = Boolean(
+    profile?.completion.accuracy_confirmed ||
+      profile?.completion.setup_completed_at ||
+      profile?.completed_steps.includes(8),
+  );
+
+  async function handleComplete() {
+    if (!confirmed || phoneMissing || saving) return;
+    setFormError(null);
+
+    if (alreadyComplete) {
+      router.push("/profile/success");
+      return;
+    }
+
+    try {
+      await completeProfile.mutateAsync();
+      router.push("/profile/success");
+    } catch (error) {
+      const fieldMessage = isApiError(error) ? error.errors.accuracy_confirmed?.[0] : undefined;
+      setFormError(
+        fieldMessage ??
+          (isApiError(error)
+            ? error.message
+            : "Could not complete your profile. Check your connection and try again."),
+      );
+    }
+  }
 
   return (
     <section className="my-auto w-full max-w-xl rounded-[1.75rem] bg-white px-6 py-7 shadow-[0_16px_50px_rgba(11,105,201,0.08)] sm:px-8">
@@ -219,10 +255,16 @@ export function Review({
           </Button>
         ) : null}
 
+        {formError ? (
+          <p className="text-sm text-red-500" role="alert">
+            {formError}
+          </p>
+        ) : null}
+
         <Button
           type="button"
           disabled={!canComplete}
-          onClick={() => router.push("/profile/success")}
+          onClick={() => void handleComplete()}
           className={cn(
             "h-12 w-full rounded-xl text-sm font-medium",
             canComplete
@@ -231,7 +273,7 @@ export function Review({
           )}
           style={canComplete ? ctaPrimaryStyle : undefined}
         >
-          Complete setup
+          {saving ? "Completing..." : "Complete setup"}
         </Button>
 
         <div className="flex items-center justify-between gap-3 text-sm">

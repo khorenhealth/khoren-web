@@ -61,7 +61,7 @@ export function VerifyEmailForm({ email }: { email: string }) {
 
     try {
       await verifyEmail.mutateAsync({ email: activeEmail, code: digits.join("") });
-      router.push("/dashboard");
+      router.push("/profile");
     } catch (error) {
       setVerifyError(
         isApiError(error)
