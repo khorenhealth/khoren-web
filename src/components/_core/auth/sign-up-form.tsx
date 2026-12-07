@@ -13,6 +13,7 @@ import {
 import { useSignUp } from "@/features/auth/use-sign-up";
 import { isApiError, type FieldErrors } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
+import { FieldError } from "@/components/_core/field-error";
 import { FloatingField } from "./floating-form-field";
 import { GoogleSignButton } from "./Google-sign-button";
 
@@ -76,11 +77,6 @@ function PasswordChecks({ password }: { password: string }) {
       </ul>
     </div>
   );
-}
-
-function FieldError({ message }: { message?: string }) {
-  if (!message) return null;
-  return <p className="mt-1.5 text-xs text-red-500">{message}</p>;
 }
 
 export function SignupForm() {

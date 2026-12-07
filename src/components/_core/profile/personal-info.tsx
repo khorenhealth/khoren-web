@@ -23,6 +23,7 @@ import { useUploadProfilePhoto } from "@/features/profile/use-profile-photo";
 import { isApiError, type FieldErrors } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth";
+import { FieldError } from "@/components/_core/field-error";
 import {
   ProfileFormActions,
   profileSectionClassName,
@@ -69,11 +70,6 @@ const genderValues: Record<(typeof genders)[number], string> = {
 };
 
 const knownErrorFields = ["first_name", "last_name", "date_of_birth", "gender", "phone"] as const;
-
-function FieldError({ message }: { message?: string }) {
-  if (!message) return null;
-  return <p className="mt-1.5 text-xs text-red-500">{message}</p>;
-}
 
 function genderLabel(value: string) {
   const match = genders.find((label) => genderValues[label] === value || label === value);
@@ -226,6 +222,20 @@ export function PersonalInfo({
 
     if (!parseFormDate(dateOfBirth.trim())) {
       setFieldErrors({ date_of_birth: ["Choose your date of birth."] });
+      return;
+    }
+
+    const savedGender = profile?.gender ? genderValues[genderLabel(profile.gender)] : "";
+    const unchanged =
+      hasPersonalInfo &&
+      firstName.trim() === (profile?.first_name ?? "").trim() &&
+      lastName.trim() === (profile?.last_name ?? "").trim() &&
+      dateOfBirth.trim() === (profile?.date_of_birth ? formDate(profile.date_of_birth) : "") &&
+      genderValues[gender] === savedGender &&
+      apiPhone(phone) === (profile?.phone ? apiPhone(profile.phone) : "");
+
+    if (unchanged) {
+      onContinue?.();
       return;
     }
 

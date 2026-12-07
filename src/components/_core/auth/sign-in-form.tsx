@@ -13,14 +13,10 @@ import {
 import { unverifiedEmail, useSignIn } from "@/features/auth/use-sign-in";
 import { isApiError, type FieldErrors } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
+import { FieldError } from "@/components/_core/field-error";
 import { FloatingField } from "./floating-form-field";
 
 const knownErrorFields = ["email", "password"] as const;
-
-function FieldError({ message }: { message?: string }) {
-  if (!message) return null;
-  return <p className="mt-1.5 text-xs text-red-500">{message}</p>;
-}
 
 export function SignInForm() {
   const router = useRouter();
