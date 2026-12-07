@@ -1,8 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ChevronRight, Info } from "lucide-react";
+
+import { FieldError } from "@/components/_core/field-error";
+import { useSavePrivacy } from "@/features/profile/use-privacy";
+import { useProfile } from "@/features/profile/use-profile";
+import { isApiError, type FieldErrors } from "@/lib/api/client";
 
 import {
   ProfileFormActions,
@@ -50,6 +55,8 @@ function PreferenceSwitch({
   );
 }
 
+const privacyErrorFields = ["care_consent", "anonymised_data_sharing"] as const;
+
 export function PrivacyAndConsent({
   onBack,
   onContinue,
@@ -61,6 +68,71 @@ export function PrivacyAndConsent({
 }) {
   const [careConsent, setCareConsent] = useState(true);
   const [shareAnonymised, setShareAnonymised] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const appliedProfile = useRef(false);
+  const profileQuery = useProfile();
+  const savePrivacy = useSavePrivacy();
+  const profile = profileQuery.data?.data;
+  const privacy = profile?.privacy;
+  const saving = savePrivacy.isPending;
+
+  useEffect(() => {
+    if (appliedProfile.current || !privacy) return;
+    const hasSaved = Boolean(
+      privacy.care_consent ||
+        privacy.anonymised_data_sharing ||
+        privacy.care_consent_given_at ||
+        profile?.completed_steps.includes(7),
+    );
+    if (!hasSaved) return;
+    appliedProfile.current = true;
+    setCareConsent(privacy.care_consent);
+    setShareAnonymised(privacy.anonymised_data_sharing);
+  }, [privacy, profile?.completed_steps]);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError(null);
+    setFieldErrors({});
+
+    if (!careConsent) return;
+
+    const unchanged =
+      Boolean(profile?.completed_steps.includes(7)) &&
+      careConsent === Boolean(privacy?.care_consent) &&
+      shareAnonymised === Boolean(privacy?.anonymised_data_sharing);
+
+    if (unchanged) {
+      onContinue?.();
+      return;
+    }
+
+    try {
+      await savePrivacy.mutateAsync({
+        care_consent: careConsent,
+        anonymised_data_sharing: shareAnonymised,
+      });
+      onContinue?.();
+    } catch (error) {
+      if (!isApiError(error)) {
+        setFormError("Could not save your privacy choices. Check your connection and try again.");
+        return;
+      }
+
+      const known: FieldErrors = {};
+      const other: string[] = [];
+      for (const [field, messages] of Object.entries(error.errors)) {
+        if (privacyErrorFields.includes(field as (typeof privacyErrorFields)[number])) {
+          known[field] = messages;
+        } else {
+          other.push(...messages);
+        }
+      }
+      setFieldErrors(known);
+      setFormError(Object.keys(known).length === 0 ? (other[0] ?? error.message) : (other[0] ?? null));
+    }
+  }
 
   return (
     <section className={profileSectionClassName(presentation)}>
@@ -95,14 +167,7 @@ export function PrivacyAndConsent({
         Understand how your details are used before you finish your profile.
       </p>
 
-      <form
-        className="mt-6 space-y-5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!careConsent) return;
-          onContinue?.();
-        }}
-      >
+      <form className="mt-6 space-y-5" onSubmit={handleSubmit}>
         <div className="flex gap-3 rounded-xl bg-healiu-blue-light px-4 py-3">
           <Info className="mt-0.5 size-4 shrink-0 text-healiu-blue" strokeWidth={2.25} />
           <div>
@@ -126,7 +191,15 @@ export function PrivacyAndConsent({
             <input
               type="checkbox"
               checked={careConsent}
-              onChange={(event) => setCareConsent(event.target.checked)}
+              onChange={(event) => {
+                setCareConsent(event.target.checked);
+                setFieldErrors((current) => {
+                  if (!current.care_consent) return current;
+                  const next = { ...current };
+                  delete next.care_consent;
+                  return next;
+                });
+              }}
               required
               className="mt-0.5 size-4 shrink-0 rounded border-border accent-healiu-blue"
             />
@@ -136,6 +209,7 @@ export function PrivacyAndConsent({
               Policy. *
             </span>
           </label>
+          <FieldError message={fieldErrors.care_consent?.[0]} />
           <p className="text-xs leading-relaxed text-healiu-dark">
             This consent is needed to complete your patient profile. If you&apos;re not ready,
             use Save & exit. You can manage consent in Settings or contact support.
@@ -174,17 +248,26 @@ export function PrivacyAndConsent({
             onChange={setShareAnonymised}
           />
         </div>
+        <FieldError message={fieldErrors.anonymised_data_sharing?.[0]} />
 
         <p className="text-sm leading-relaxed text-healiu-dark">
           Leaving optional sharing off does not affect your care or your ability to complete
           setup.
         </p>
 
+        {formError ? (
+          <p className="text-sm text-red-500" role="alert">
+            {formError}
+          </p>
+        ) : null}
+
         <ProfileFormActions
           presentation={presentation}
           onBack={onBack}
-          submitLabel="Continue to review"
-          submitDisabled={!careConsent}
+          submitLabel={
+            saving ? "Saving..." : presentation === "setup" ? "Continue to review" : undefined
+          }
+          submitDisabled={saving || profileQuery.isLoading || !careConsent}
         />
       </form>
     </section>
