@@ -19,7 +19,7 @@ type ReviewTarget =
   | "personal-info"
   | "location"
   | "health-info"
-  | "medical-info"
+  | "medications-info"
   | "contact-info"
   | "notification"
   | "privacy";
@@ -57,7 +57,7 @@ const sections: {
     ],
   },
   {
-    id: "medical-info",
+    id: "medications-info",
     title: "Medications & supporting records · Optional",
     lines: [
       "Patient-reported: Amoxicillin 500 mg · Twice daily",
@@ -67,10 +67,9 @@ const sections: {
   {
     id: "contact-info",
     title: "Emergency contact",
-    invalid: true,
     lines: [
       "Mr. Chidi Okonkwo · Spouse · Contact permission confirmed",
-      "Contact phone: Required — not yet entered. Add their own number, not your patient number.",
+      "Contact phone added",
     ],
   },
   {
@@ -119,11 +118,7 @@ export function Review({
             key={index}
             className={cn(
               "h-1 flex-1 rounded-full",
-              index < currentStep - 1
-                ? "bg-healiu-blue"
-                : index === currentStep - 1
-                  ? "bg-[#E5484D]"
-                  : "bg-[#E4E7EC]",
+              index < currentStep ? "bg-healiu-blue" : "bg-[#E4E7EC]",
             )}
           />
         ))}

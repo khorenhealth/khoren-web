@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Eye, EyeOff } from "lucide-react";
@@ -10,9 +10,20 @@ import {
   ctaPrimaryClassName,
   ctaPrimaryStyle,
 } from "@/components/_core/landing-pages/shared/cta-button-styles";
+import { useSignUp } from "@/features/auth/use-sign-up";
+import { isApiError, type FieldErrors } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
+import { FieldError } from "@/components/_core/field-error";
 import { FloatingField } from "./floating-form-field";
 import { GoogleSignButton } from "./Google-sign-button";
+
+const knownErrorFields = [
+  "name",
+  "email",
+  "password",
+  "password_confirmation",
+  "terms",
+] as const;
 
 const passwordRules = [
   {
@@ -70,24 +81,83 @@ function PasswordChecks({ password }: { password: string }) {
 
 export function SignupForm() {
   const router = useRouter();
+  const signUp = useSignUp();
   const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [serverErrors, setServerErrors] = useState<FieldErrors>({});
   const passwordIsValid = passwordRules.every((rule) => rule.test(password));
   const passwordsMismatch =
     confirmPassword.length > 0 && confirmPassword !== password;
 
+  function clearServerError(field: string) {
+    setServerErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError(null);
+    setServerErrors({});
+
+    const formData = new FormData(event.currentTarget);
+    const email = String(formData.get("email") ?? "").trim();
+    const name = String(formData.get("name") ?? "").trim();
+
+    try {
+      const result = await signUp.mutateAsync({
+        email,
+        name: name || null,
+        password,
+        password_confirmation: confirmPassword,
+        terms: "yes",
+      });
+      const params = new URLSearchParams({ email: result.email });
+      router.push(`/auth/verify-email?${params.toString()}`);
+    } catch (error) {
+      if (!isApiError(error)) {
+        setFormError(
+          "Could not create your account. Check your connection and try again.",
+        );
+        return;
+      }
+
+      const knownErrors: FieldErrors = {};
+      const otherMessages: string[] = [];
+
+      for (const [field, messages] of Object.entries(error.errors)) {
+        if (knownErrorFields.includes(field as (typeof knownErrorFields)[number])) {
+          knownErrors[field] = messages;
+        } else {
+          otherMessages.push(...messages);
+        }
+      }
+
+      setServerErrors(knownErrors);
+      setFormError(
+        Object.keys(knownErrors).length === 0
+          ? (otherMessages[0] ?? error.message)
+          : (otherMessages[0] ?? null),
+      );
+    }
+  }
+
   return (
-    <div className="w-full rounded-t-[1.75rem] bg-white p-6 shadow-[0_12px_40px_rgba(11,105,201,0.1)] sm:p-8">
+    <div className="max-h-[calc(100dvh-var(--auth-header-height))] min-h-0 w-full overflow-y-auto rounded-t-[1.75rem] bg-white p-6 shadow-[0_12px_40px_rgba(11,105,201,0.1)] sm:p-8">
       <h1 className="text-3xl font-bold tracking-tight text-healiu-dark-dark">
         Sign up
       </h1>
-      <p className="mt-2 text-sm text-healiu-dark">
+      <p className="mt-2 text-sm text-healiu-dark mb-6">
         Sign up to enjoy the features of Khoren
       </p>
 
-      <GoogleSignButton className="mt-6" />
+      {/* <GoogleSignButton className="mt-6" />
 
       <div className="relative my-6">
         <div className="absolute inset-0 flex items-center">
@@ -96,31 +166,32 @@ export function SignupForm() {
         <div className="relative flex justify-center text-xs">
           <span className="bg-white px-3 text-healiu-dark">or</span>
         </div>
-      </div>
+      </div> */}
 
-      <form
-        className="space-y-5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const email = String(new FormData(event.currentTarget).get("email") ?? "").trim();
-          const params = new URLSearchParams();
-          if (email) params.set("email", email);
-          router.push(`/auth/verify-email?${params.toString()}`);
-        }}
-      >
-        <FloatingField
-          id="name"
-          label="Your Name"
-          placeholder="John Markton"
-          autoComplete="name"
-        />
-        <FloatingField
-          id="email"
-          label="Email"
-          type="email"
-          placeholder="Youremail@mail.com"
-          autoComplete="email"
-        />
+      <form className="space-y-5" onSubmit={handleSubmit}>
+        <div>
+          <FloatingField
+            id="name"
+            label="Your Name"
+            placeholder="John Markton"
+            autoComplete="name"
+            invalid={Boolean(serverErrors.name)}
+            onChange={() => clearServerError("name")}
+          />
+          <FieldError message={serverErrors.name?.[0]} />
+        </div>
+        <div>
+          <FloatingField
+            id="email"
+            label="Email"
+            type="email"
+            placeholder="Youremail@mail.com"
+            autoComplete="email"
+            invalid={Boolean(serverErrors.email)}
+            onChange={() => clearServerError("email")}
+          />
+          <FieldError message={serverErrors.email?.[0]} />
+        </div>
         <div className="space-y-3">
           <FloatingField
             id="password"
@@ -129,7 +200,11 @@ export function SignupForm() {
             placeholder="••••••••••••"
             autoComplete="new-password"
             value={password}
-            onChange={setPassword}
+            invalid={Boolean(serverErrors.password)}
+            onChange={(value) => {
+              setPassword(value);
+              clearServerError("password");
+            }}
             trailing={
               <button
                 type="button"
@@ -145,6 +220,7 @@ export function SignupForm() {
               </button>
             }
           />
+          <FieldError message={serverErrors.password?.[0]} />
           <PasswordChecks password={password} />
         </div>
 
@@ -156,33 +232,56 @@ export function SignupForm() {
             placeholder="••••••••••••"
             autoComplete="new-password"
             value={confirmPassword}
-            onChange={setConfirmPassword}
-            invalid={passwordsMismatch}
+            onChange={(value) => {
+              setConfirmPassword(value);
+              clearServerError("password_confirmation");
+            }}
+            invalid={passwordsMismatch || Boolean(serverErrors.password_confirmation)}
           />
           {passwordsMismatch ? (
             <p className="mt-1.5 text-xs text-red-500">
               Password doesn&apos;t match
             </p>
-          ) : null}
+          ) : (
+            <FieldError message={serverErrors.password_confirmation?.[0]} />
+          )}
         </div>
 
-        <label className="flex items-center gap-2.5 text-sm text-healiu-dark">
-          <input
-            type="checkbox"
-            checked={agreed}
-            onChange={(event) => setAgreed(event.target.checked)}
-            className="size-4 rounded border-border accent-healiu-blue"
-          />
-          I Agree the terms and conditions
-        </label>
+        <div>
+          <label className="flex items-center gap-2.5 text-sm text-healiu-dark">
+            <input
+              type="checkbox"
+              checked={agreed}
+              onChange={(event) => {
+                setAgreed(event.target.checked);
+                clearServerError("terms");
+              }}
+              className="size-4 rounded border-border accent-healiu-blue"
+            />
+            I Agree the terms and conditions
+          </label>
+          <FieldError message={serverErrors.terms?.[0]} />
+        </div>
+
+        {formError ? (
+          <p className="text-sm text-red-500" role="alert">
+            {formError}
+          </p>
+        ) : null}
 
         <Button
           type="submit"
           className={cn(ctaPrimaryClassName, "h-11 w-full rounded-xl")}
           style={ctaPrimaryStyle}
-          disabled={!agreed || !passwordIsValid || passwordsMismatch || confirmPassword.length === 0}
+          disabled={
+            signUp.isPending ||
+            !agreed ||
+            !passwordIsValid ||
+            passwordsMismatch ||
+            confirmPassword.length === 0
+          }
         >
-          Sign up
+          {signUp.isPending ? "Signing up..." : "Sign up"}
         </Button>
       </form>
 
