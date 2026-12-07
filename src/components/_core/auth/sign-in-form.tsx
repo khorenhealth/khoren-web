@@ -80,7 +80,7 @@ export function SignInForm() {
   }
 
   return (
-    <div className="max-h-[calc(100dvh-var(--auth-header-height))] min-h-0 w-full overflow-y-auto rounded-t-[1.75rem] bg-white px-6 py-8 shadow-[0_16px_50px_rgba(11,105,201,0.08)] sm:px-8 sm:py-10">
+    <div className="max-h-[calc(100dvh-var(--auth-header-height))] min-h-[min(30rem,calc(100dvh-var(--auth-header-height)))] w-full overflow-y-auto rounded-t-[1.75rem] bg-white px-6 py-8 shadow-[0_16px_50px_rgba(11,105,201,0.08)] sm:px-8 sm:py-10">
       <h1 className="text-3xl font-bold tracking-tight text-healiu-dark-dark">
         Sign In
       </h1>
