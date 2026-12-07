@@ -15,7 +15,7 @@ import {
 import { ContactInfo } from "@/components/_core/profile/contact-info";
 import { HealthInfo } from "@/components/_core/profile/health-info";
 import { Location } from "@/components/_core/profile/location";
-import { MedicalInfo } from "@/components/_core/profile/medical-info";
+import { MedicationsInfo } from "@/components/_core/profile/medications-info";
 import { Notification } from "@/components/_core/profile/notification";
 import { PersonalInfo } from "@/components/_core/profile/personal-info";
 import { PrivacyAndConsent } from "@/components/_core/profile/privacy-and-consent";
@@ -70,7 +70,7 @@ export function DashboardProfile() {
         {active === "personal" ? <PersonalInfo presentation="dashboard" /> : null}
         {active === "address" ? <Location presentation="dashboard" /> : null}
         {active === "health" ? <HealthInfo presentation="dashboard" /> : null}
-        {active === "medications" ? <MedicalInfo presentation="dashboard" /> : null}
+        {active === "medications" ? <MedicationsInfo presentation="dashboard" /> : null}
         {active === "emergency" ? <ContactInfo presentation="dashboard" /> : null}
         {active === "notifications" ? <Notification presentation="dashboard" /> : null}
         {active === "privacy" ? <PrivacyAndConsent presentation="dashboard" /> : null}

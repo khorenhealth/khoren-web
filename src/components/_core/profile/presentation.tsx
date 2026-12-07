@@ -70,10 +70,11 @@ export function ProfileFormActions({
           type="submit"
           disabled={submitDisabled}
           className={cn(
-            "h-12 flex-1 rounded-xl text-sm font-medium",
+            "flex-1 rounded-xl text-sm font-medium",
             submitDisabled
-              ? "cursor-not-allowed border-transparent bg-[#E8EEF5] text-[#B7C3D1] disabled:opacity-100"
+              ? "h-12 cursor-not-allowed border-transparent bg-[#E8EEF5] text-[#B7C3D1] disabled:opacity-100"
               : ctaPrimaryClassName,
+            "h-12 rounded-xl",
           )}
           style={submitDisabled ? undefined : ctaPrimaryStyle}
         >

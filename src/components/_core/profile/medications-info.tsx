@@ -64,7 +64,7 @@ function fileSizeLabel(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function MedicalInfo({
+export function MedicationsInfo({
   onBack,
   onContinue,
   presentation = "setup",

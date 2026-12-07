@@ -19,7 +19,7 @@ type ReviewTarget =
   | "personal-info"
   | "location"
   | "health-info"
-  | "medical-info"
+  | "medications-info"
   | "contact-info"
   | "notification"
   | "privacy";
@@ -57,7 +57,7 @@ const sections: {
     ],
   },
   {
-    id: "medical-info",
+    id: "medications-info",
     title: "Medications & supporting records · Optional",
     lines: [
       "Patient-reported: Amoxicillin 500 mg · Twice daily",

@@ -7,7 +7,7 @@ import { useAuthStore } from "@/stores/auth";
 import { ContactInfo } from "./contact-info";
 import { HealthInfo } from "./health-info";
 import { Location } from "./location";
-import { MedicalInfo } from "./medical-info";
+import { MedicationsInfo } from "./medications-info";
 import { Notification } from "./notification";
 import { PersonalInfo } from "./personal-info";
 import { PrivacyAndConsent } from "./privacy-and-consent";
@@ -19,7 +19,7 @@ type ProfileStep =
   | "personal-info"
   | "location"
   | "health-info"
-  | "medical-info"
+  | "medications-info"
   | "contact-info"
   | "notification"
   | "privacy"
@@ -86,15 +86,15 @@ export function Profile() {
   if (step === "contact-info") {
     return (
       <ContactInfo
-        onBack={() => setStep("medical-info")}
+        onBack={() => setStep("medications-info")}
         onContinue={() => setStep("notification")}
       />
     );
   }
 
-  if (step === "medical-info") {
+  if (step === "medications-info") {
     return (
-      <MedicalInfo
+      <MedicationsInfo
         onBack={() => setStep("health-info")}
         onContinue={() => setStep("contact-info")}
       />
@@ -105,7 +105,7 @@ export function Profile() {
     return (
       <HealthInfo
         onBack={() => setStep("location")}
-        onContinue={() => setStep("medical-info")}
+        onContinue={() => setStep("medications-info")}
       />
     );
   }
@@ -138,7 +138,7 @@ export {
   ContactInfo,
   HealthInfo,
   Location,
-  MedicalInfo,
+  MedicationsInfo,
   Notification,
   PersonalInfo,
   PrivacyAndConsent,
