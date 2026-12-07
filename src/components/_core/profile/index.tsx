@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import { profileHasSavedDetails, useProfile } from "@/features/profile/use-profile";
+import { useAuthStore } from "@/stores/auth";
 import { ContactInfo } from "./contact-info";
 import { HealthInfo } from "./health-info";
 import { Location } from "./location";
@@ -24,7 +26,35 @@ type ProfileStep =
   | "review";
 
 export function Profile() {
+  const token = useAuthStore((state) => state.token);
+  const profile = useProfile();
+  const [sessionReady, setSessionReady] = useState(false);
   const [step, setStep] = useState<ProfileStep>("welcome");
+  const savedProfile = profile.data ? profileHasSavedDetails(profile.data.data) : false;
+
+  useEffect(() => {
+    let active = true;
+    const persistApi = useAuthStore.persist;
+
+    if (!persistApi) {
+      setSessionReady(true);
+      return;
+    }
+
+    void persistApi.rehydrate().finally(() => {
+      if (active) setSessionReady(true);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (savedProfile && step === "welcome") {
+      setStep("personal-info");
+    }
+  }, [savedProfile, step]);
 
   if (step === "review") {
     return (
@@ -92,11 +122,14 @@ export function Profile() {
   if (step === "personal-info") {
     return (
       <PersonalInfo
-        onBack={() => setStep("welcome")}
+        onBack={savedProfile ? undefined : () => setStep("welcome")}
         onContinue={() => setStep("location")}
       />
     );
   }
+
+  const waitingForProfile = !sessionReady || (Boolean(token) && profile.isPending);
+  if (waitingForProfile || savedProfile) return null;
 
   return <Welcome onStart={() => setStep("personal-info")} />;
 }

@@ -21,7 +21,7 @@ export function profileSectionClassName(presentation: ProfilePresentation = "set
 export function ProfileFormActions({
   presentation = "setup",
   onBack,
-  submitLabel = "Continue",
+  submitLabel,
   submitDisabled = false,
   extra,
 }: {
@@ -31,6 +31,8 @@ export function ProfileFormActions({
   submitDisabled?: boolean;
   extra?: React.ReactNode;
 }) {
+  const label = submitLabel ?? (presentation === "dashboard" ? "Save changes" : "Continue");
+
   if (presentation === "dashboard") {
     return (
       <div className="flex justify-end border-t border-[#E7EEF6] pt-5">
@@ -45,7 +47,7 @@ export function ProfileFormActions({
           )}
           style={submitDisabled ? undefined : ctaPrimaryStyle}
         >
-          Save changes
+          {label}
         </Button>
       </div>
     );
@@ -54,14 +56,16 @@ export function ProfileFormActions({
   return (
     <>
       <div className="flex items-center gap-3 pt-1">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onBack}
-          className="h-12 w-28 shrink-0 rounded-xl border-healiu-blue bg-white text-sm font-medium text-healiu-blue hover:bg-healiu-blue-light hover:text-healiu-blue"
-        >
-          Back
-        </Button>
+        {onBack ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onBack}
+            className="h-12 w-28 shrink-0 rounded-xl border-healiu-blue bg-white text-sm font-medium text-healiu-blue hover:bg-healiu-blue-light hover:text-healiu-blue"
+          >
+            Back
+          </Button>
+        ) : null}
         <Button
           type="submit"
           disabled={submitDisabled}
@@ -73,7 +77,7 @@ export function ProfileFormActions({
           )}
           style={submitDisabled ? undefined : ctaPrimaryStyle}
         >
-          {submitLabel}
+          {label}
         </Button>
       </div>
       {extra ?? (
