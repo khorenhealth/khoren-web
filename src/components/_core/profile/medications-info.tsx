@@ -373,7 +373,7 @@ export function MedicationsInfo({
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="relative">
                   <FieldLabel htmlFor={`${medication.id}-strength`}>
-                    Strength / dose reported *
+                    Strength / dose reported
                   </FieldLabel>
                   <input
                     id={`${medication.id}-strength`}
@@ -392,7 +392,7 @@ export function MedicationsInfo({
                 </div>
                 <div className="relative">
                   <FieldLabel htmlFor={`${medication.id}-frequency`}>
-                    Frequency reported *
+                    Frequency reported
                   </FieldLabel>
                   <input
                     id={`${medication.id}-frequency`}
