@@ -28,7 +28,7 @@ export function signUp(input: SignUpInput) {
       email: input.email,
       password: input.password,
       password_confirmation: input.password_confirmation,
-      name: input.name ?? null,
+      ...(input.name ? { name: input.name } : {}),
       terms: input.terms,
     },
   });

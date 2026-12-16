@@ -18,7 +18,6 @@ import { FloatingField } from "./floating-form-field";
 import { GoogleSignButton } from "./Google-sign-button";
 
 const knownErrorFields = [
-  "name",
   "email",
   "password",
   "password_confirmation",
@@ -108,12 +107,10 @@ export function SignupForm() {
 
     const formData = new FormData(event.currentTarget);
     const email = String(formData.get("email") ?? "").trim();
-    const name = String(formData.get("name") ?? "").trim();
 
     try {
       const result = await signUp.mutateAsync({
         email,
-        name: name || null,
         password,
         password_confirmation: confirmPassword,
         terms: "yes",
@@ -169,17 +166,6 @@ export function SignupForm() {
       </div> */}
 
       <form className="space-y-5" onSubmit={handleSubmit}>
-        <div>
-          <FloatingField
-            id="name"
-            label="Your Name"
-            placeholder="John Markton"
-            autoComplete="name"
-            invalid={Boolean(serverErrors.name)}
-            onChange={() => clearServerError("name")}
-          />
-          <FieldError message={serverErrors.name?.[0]} />
-        </div>
         <div>
           <FloatingField
             id="email"
